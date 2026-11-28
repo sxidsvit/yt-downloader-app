@@ -56,6 +56,8 @@ def resolve_js_runtime() -> str | None:
     if shutil.which("node"):
         return "node"
     return None
+
+
 def resolve_tool(tool_name: str) -> str:
     """Находит путь к yt-dlp или ffmpeg (в PATH, рядом с приложением или в C:\\Tools)."""
     candidates = []
@@ -174,16 +176,11 @@ def probe_video_info(url: str) -> dict:
     cookies_file = resolve_cookies_file()
     js_runtime = resolve_js_runtime()
 
-    base_cmd = [yt_bin, "--dump-single-json", "--no-playlist", "--no-warnings"]
+    base_cmd = [yt_bin, "--dump-single-json", "--no-playlist"]
     if js_runtime:
         base_cmd.extend(["--js-runtimes", js_runtime])
     if cookies_file:
-        base_cmd.extend([
-            "--cookies",
-            cookies_file,
-            "--extractor-args",
-            "youtube:player_client=tv,web_safari,default",
-        ])
+        base_cmd.extend(["--cookies", cookies_file])
 
     proc = subprocess.run(
         base_cmd + [url],
@@ -195,7 +192,6 @@ def probe_video_info(url: str) -> dict:
         creationflags=subprocess_creationflags(),
     )
     if proc.returncode != 0:
-        # Повторная попытка с --ignore-no-formats-error, если yt-dlp отфильтровал форматы по умолчанию
         proc_fallback = subprocess.run(
             base_cmd + ["--ignore-no-formats-error", url],
             capture_output=True,
@@ -213,7 +209,6 @@ def probe_video_info(url: str) -> dict:
     data = json.loads(proc.stdout)
     formats = data.get("formats") or []
 
-    # Собираем уникальные языки аудиодорожек
     languages = {}
     resolutions = set()
 
@@ -304,7 +299,6 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
             progress=5,
         )
 
-        # Формируем селектор форматов
         if max_height and max_height != "best":
             video_sel = f"bv*[height<={max_height}]"
         else:
@@ -338,12 +332,7 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
         if js_runtime:
             cmd.extend(["--js-runtimes", js_runtime])
         if cookies_file:
-            cmd.extend([
-                "--cookies",
-                cookies_file,
-                "--extractor-args",
-                "youtube:player_client=tv,web_safari,default",
-            ])
+            cmd.extend(["--cookies", cookies_file])
 
         cmd.extend([
             "-f",
@@ -448,7 +437,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
   <div class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
-    <!-- Заголовок -->
     <div class="mb-8">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-medium mb-3">
         <span>yt-dlp + ffmpeg</span>
@@ -463,12 +451,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </p>
     </div>
 
-    <!-- Статус зависимостей -->
     <div id="depsBanner" class="hidden mb-6 p-4 rounded-xl border text-sm"></div>
 
-    <!-- Основная карточка -->
     <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-7 shadow-xl space-y-6">
-      <!-- Шаг 1: Ввод URL -->
       <div>
         <label for="urlInput" class="block text-sm font-medium text-slate-300 mb-2">
           1. Ссылка на видео YouTube
@@ -494,16 +479,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </p>
     </div>
 
-    <!-- Индикатор анализа -->
       <div id="analyzingBox" class="hidden items-center gap-3 p-4 rounded-xl bg-slate-950/80 border border-slate-800">
         <div class="w-5 h-5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
         <span class="text-sm text-slate-300">Получаем список видеопотоков и доступных языков аудиодорожек...</span>
       </div>
 
-      <!-- Сообщение об ошибке анализа -->
       <div id="analyzeError" class="hidden p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm"></div>
 
-      <!-- Шаг 2: Карточка видео + Выбор языка -->
       <div id="optionsSection" class="hidden space-y-5 pt-2 border-t border-slate-800">
         <div class="flex flex-col sm:flex-row gap-4 items-start bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
           <img
@@ -550,7 +532,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </button>
       </div>
 
-      <!-- Шаг 3: Прогресс и этапы -->
       <div id="progressSection" class="hidden space-y-4 pt-4 border-t border-slate-800">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
@@ -560,12 +541,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
           <span id="progressPct" class="text-sm font-mono text-emerald-400">0%</span>
         </div>
 
-        <!-- Полоса прогресса -->
         <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
           <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
         </div>
 
-        <!-- Визуальные шаги -->
         <div class="grid grid-cols-3 gap-2 text-xs">
           <div id="stepVideo" class="p-2.5 rounded-lg border border-slate-800 bg-slate-950/60 text-slate-400 text-center">
             1. Видеодорожка
@@ -578,7 +557,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
           </div>
         </div>
 
-        <!-- Результат -->
         <div id="resultBox" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-sm space-y-3">
           <div id="resultText"></div>
           <div class="flex flex-wrap gap-2 pt-1">
@@ -591,7 +569,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
           </div>
         </div>
 
-        <!-- Лог выполнения -->
         <details class="group">
           <summary class="text-xs text-slate-400 hover:text-slate-300 cursor-pointer select-none">
             Показать технический журнал yt-dlp / ffmpeg
@@ -1025,7 +1002,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": str(exc)}, status=500)
         else:
             self.send_error(404)
-
 
 
 def main():
