@@ -1,4 +1,4 @@
-name: E2E Browser Test for YT-Downloader App
+name: E2E Browser Test for YT-DLP App
 
 on:
   push:
@@ -7,9 +7,21 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
   e2e-test:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: 1. Клонирование репозитория
@@ -45,10 +57,55 @@ jobs:
           mkdir -p test_artifacts
           python test_e2e.py
 
-      - name: 7. Сводный отчёт в GitHub Summary
+      - name: 7. Генерация веб-страницы отчёта (index.html)
+        if: always()
+        run: |
+          python - << 'EOF'
+          import html
+          from pathlib import Path
+
+          art = Path("test_artifacts")
+          art.mkdir(exist_ok=True)
+          pngs = sorted(art.glob("*.png"))
+          webms = sorted((art / "videos").glob("*.webm")) if (art / "videos").exists() else []
+          logs = sorted(art.glob("*.log"))
+
+          parts = [
+              "<!DOCTYPE html><html lang='ru'><head><meta charset='UTF-8'>",
+              "<title>E2E Test Report — YT-Downloader App</title>",
+              "<style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;max-width:1100px;margin:0 auto;padding:24px}",
+              "h1,h2{color:#fff} .card{background:#1e293b;border-radius:12px;padding:16px;margin:16px 0}",
+              "img,video{max-width:100%;border-radius:8px;border:1px solid #334155}",
+              "pre{background:#020617;padding:12px;border-radius:8px;overflow-x:auto;font-size:12px;white-space:pre-wrap}</style></head><body>",
+              "<h1>📊 Отчёт E2E-тестирования YT-Downloader App</h1>"
+          ]
+
+          if webms:
+              parts.append("<h2>🎬 Видеозапись прохождения теста</h2>")
+              for v in webms:
+                  parts.append(f"<div class='card'><p>{v.name}</p><video controls src='videos/{v.name}'></video></div>")
+
+          if pngs:
+              parts.append("<h2>📸 Скриншоты шагов</h2>")
+              for p in pngs:
+                  parts.append(f"<div class='card'><p>{p.name}</p><img src='{p.name}' alt='{p.name}'></div>")
+
+          if logs:
+              parts.append("<h2>📝 Логи выполнения</h2>")
+              for lg in logs:
+                  content = html.escape(lg.read_text(encoding="utf-8", errors="replace"))
+                  parts.append(f"<div class='card'><h3>{lg.name}</h3><pre>{content}</pre></div>")
+
+          parts.append("</body></html>")
+          (art / "index.html").write_text("\n".join(parts), encoding="utf-8")
+          EOF
+
+      - name: 8. Сводный отчёт в GitHub Summary
         if: always()
         run: |
           echo "## 📊 Отчёт по E2E-тестированию YT-DLP App" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "🌐 **Веб-отчёт со скриншотами и видео:** https://sxidsvit.github.io/yt-downloader-app/" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -d "$HOME/Downloads/YT-DLP-UI" ] && ls "$HOME/Downloads/YT-DLP-UI"/*.mp4 1> /dev/null 2>&1; then
             for f in "$HOME/Downloads/YT-DLP-UI"/*.mp4; do
@@ -56,20 +113,24 @@ jobs:
               echo "- **Итоговый MP4-файл:** \`$(basename "$f")\` (**${SIZE_MB}**)" >> $GITHUB_STEP_SUMMARY
             done
           else
-            echo "- **Итоговый MP4-файл:** не создан (см. логи в артефактах)" >> $GITHUB_STEP_SUMMARY
+            echo "- **Итоговый MP4-файл:** не создан (см. логи)" >> $GITHUB_STEP_SUMMARY
           fi
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Созданные скриншоты и логи:" >> $GITHUB_STEP_SUMMARY
-          for item in test_artifacts/*.png test_artifacts/*.log test_artifacts/videos/*.webm; do
-            if [ -f "$item" ]; then
-              echo "- \`$item\` ($(du -h "$item" | cut -f1))" >> $GITHUB_STEP_SUMMARY
-            fi
-          done
 
-      - name: 8. Сохранение лёгких скриншотов и логов (Артефакты < 1 МБ)
+      - name: 9. Сохранение лёгких артефактов (ZIP)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: debug-report
           path: test_artifacts/
           retention-days: 7
+
+      - name: 10. Подготовка артефакта для GitHub Pages
+        if: always()
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: test_artifacts/
+
+      - name: 11. Публикация отчёта на GitHub Pages
+        id: deployment
+        if: always()
+        uses: actions/deploy-pages@v4
