@@ -5,7 +5,7 @@
 
 Как запустить:
 1. Убедитесь, что установлены Python 3, yt-dlp и ffmpeg (и доступны в PATH).
-2. Запустите в терминале: python yt_downloader_app.py
+2. Запустите в терминале: python yt_downloader_app_v2.py
 3. Откройте в браузере: http://127.0.0.1:8765
 """
 
@@ -31,6 +31,22 @@ def get_app_base_dir() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent
+
+
+def resolve_cookies_file() -> str | None:
+    """Ищет файл cookies.txt рядом с приложением или через переменную окружения."""
+    env_path = os.environ.get("YT_COOKIES_FILE", "").strip()
+    candidates = []
+    if env_path:
+        candidates.append(Path(env_path))
+    candidates.extend([
+        get_app_base_dir() / "cookies.txt",
+        Path.cwd() / "cookies.txt",
+    ])
+    for candidate in candidates:
+        if candidate and candidate.is_file() and candidate.stat().st_size > 0:
+            return str(candidate)
+    return None
 
 
 def resolve_tool(tool_name: str) -> str:
@@ -94,14 +110,16 @@ TASKS_LOCK = threading.Lock()
 
 
 def check_dependencies():
-    """Проверяет наличие yt-dlp и ffmpeg в системе или C:\\Tools."""
+    """Проверяет наличие yt-dlp, ffmpeg и cookies.txt."""
     yt_path = resolve_tool("yt-dlp")
     ff_path = resolve_tool("ffmpeg")
     yt_ok = Path(yt_path).exists() or shutil.which("yt-dlp") is not None
     ff_ok = Path(ff_path).exists() or shutil.which("ffmpeg") is not None
+    cookies_path = resolve_cookies_file()
     return {
         "yt_dlp": yt_ok,
         "ffmpeg": ff_ok,
+        "cookies_loaded": cookies_path is not None,
         "download_dir": str(DOWNLOAD_DIR),
     }
 
@@ -146,7 +164,13 @@ def format_lang_label(code: str) -> str:
 def probe_video_info(url: str) -> dict:
     """Запрашивает у yt-dlp метаданные видео и список доступных аудиодорожек/языков."""
     yt_bin = resolve_tool("yt-dlp")
-    cmd = [yt_bin, "--dump-single-json", "--no-playlist", "--no-warnings", url]
+    cookies_file = resolve_cookies_file()
+
+    cmd = [yt_bin, "--dump-single-json", "--no-playlist", "--no-warnings"]
+    if cookies_file:
+        cmd.extend(["--cookies", cookies_file])
+    cmd.append(url)
+
     proc = subprocess.run(
         cmd,
         capture_output=True,
@@ -257,7 +281,6 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
             video_sel = "bv*"
 
         if lang and lang not in ("auto", "orig"):
-            # Для выбранного языка (например, "ru") учитываем как точный код, так и варианты вроде "ru-RU"
             if "-" in lang:
                 audio_sel = f"ba[language={lang}]/ba[language^={lang.split('-')[0]}]/ba"
             else:
@@ -272,6 +295,7 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
         yt_bin = resolve_tool("yt-dlp")
         ffmpeg_bin = resolve_tool("ffmpeg")
         ffmpeg_loc = str(Path(ffmpeg_bin).parent) if ("\\" in ffmpeg_bin or "/" in ffmpeg_bin) else ffmpeg_bin
+        cookies_file = resolve_cookies_file()
 
         cmd = [
             yt_bin,
@@ -279,6 +303,11 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
             "--no-playlist",
             "--ffmpeg-location",
             ffmpeg_loc,
+        ]
+        if cookies_file:
+            cmd.extend(["--cookies", cookies_file])
+
+        cmd.extend([
             "-f",
             format_expr,
             "--merge-output-format",
@@ -286,7 +315,7 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
             "-o",
             output_tpl,
             url,
-        ]
+        ])
 
         append_log(task_id, f"Команда: {' '.join(cmd)}")
 
@@ -310,7 +339,6 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
                 continue
             append_log(task_id, line)
 
-            # Отслеживаем переключение между видеодорожкой и аудиодорожкой
             if "[download] Destination:" in line:
                 destination_count += 1
                 if destination_count == 1:
@@ -326,7 +354,6 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
                         stage_text=f"Этап 2/3: Скачивание аудиодорожки ({lang})...",
                     )
 
-            # Парсим проценты скачивания
             match_pct = re.search(r"\[download\]\s+(\d+(?:\.\d+)?)%", line)
             if match_pct:
                 pct = float(match_pct.group(1))
@@ -336,7 +363,6 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
                     overall = min(85, 45 + int(pct * 0.40))
                 update_task(task_id, progress=overall)
 
-            # Отслеживаем этап объединения через ffmpeg
             if "[Merger]" in line or "Merging formats into" in line:
                 update_task(
                     task_id,
@@ -614,8 +640,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
         try {
           const res = await fetch(`${appOrigin}/api/status`);
           const data = await res.json();
+          const cookiesBadge = data.cookies_loaded
+            ? ' • <span class="text-emerald-400">cookies.txt подключен</span>'
+            : '';
           folderFooter.innerHTML = `
-            <span>Папка сохранения: <code class="text-slate-400">${escapeHtml(data.download_dir)}</code></span>
+            <span>Папка сохранения: <code class="text-slate-400">${escapeHtml(data.download_dir)}</code>${cookiesBadge}</span>
             <button id="openFolderBtn" type="button" class="ml-2 text-indigo-400 hover:text-indigo-300 underline cursor-pointer">
               Открыть папку
             </button>
@@ -698,30 +727,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       }
 
       window.handleAnalyzeClick = analyzeUrl;
-
-      if (urlInput) {
-        urlInput.addEventListener("paste", () => {
-          setTimeout(() => {
-            const val = urlInput.value.trim();
-            if (val && val !== lastAnalyzedUrl && (val.includes("youtube.com") || val.includes("youtu.be"))) {
-              analyzeUrl();
-            }
-          }, 120);
-        });
-        urlInput.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            analyzeUrl();
-          }
-        });
-      }
-
-      if (analyzeBtn) {
-        analyzeBtn.addEventListener("click", (e) => {
-          e.preventDefault();
-          analyzeUrl();
-        });
-      }
 
       function setStepStyle(el, state) {
         if (state === "active") {
@@ -885,6 +890,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </html>
 """
 
+
 class AppHandler(BaseHTTPRequestHandler):
     """HTTP-обработчик для отдачи интерфейса и API-запросов."""
 
@@ -902,7 +908,6 @@ class AppHandler(BaseHTTPRequestHandler):
         return json.loads(raw.decode("utf-8"))
 
     def log_message(self, format, *args):
-        # Отключаем лишний шум в консоли
         return
 
     def do_GET(self):
@@ -993,6 +998,7 @@ def main():
     print(f"Папка загрузок: {deps['download_dir']}")
     print(f"yt-dlp найден:  {'ДА' if deps['yt_dlp'] else 'НЕТ (установите через PowerShell)'}")
     print(f"ffmpeg найден:  {'ДА' if deps['ffmpeg'] else 'НЕТ (установите через PowerShell)'}")
+    print(f"cookies.txt:    {'ПОДКЛЮЧЕН' if deps['cookies_loaded'] else 'не используется'}")
     print("Откройте адрес выше в браузере. Для выхода нажмите Ctrl+C.")
     print("=" * 55)
 
