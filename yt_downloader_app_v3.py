@@ -171,6 +171,7 @@ def open_folder_in_explorer(folder_path: str):
     if os.name == "nt":
         os.startfile(str(target))  # type: ignore[attr-defined]
     else:
+      subprocess.Popen(["xdg-open", str(target)])
 def format_lang_label(code: str, is_original: bool = False) -> str:
     """Возвращает читаемое название языка по коду дорожки с пометкой оригинала."""
     if not code:
