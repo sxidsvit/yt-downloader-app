@@ -1027,6 +1027,7 @@ class AppHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
 
+
 def main():
     deps = check_dependencies()
     port = find_free_port(DEFAULT_PORT)
