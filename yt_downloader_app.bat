@@ -9,5 +9,5 @@ cd /d "%~dp0"
 start "" cmd /c "timeout /t 2 /nobreak >nul && start http://127.0.0.1:8765"
 
 :: Запускаем скрипт
-python yt_downloader_app_v2.py
+python yt_downloader_app_v3.py
 pause
