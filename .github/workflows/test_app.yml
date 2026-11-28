@@ -1,4 +1,4 @@
-name: E2E Browser Test for YT-DLP App
+name: E2E Browser Test for YT-Downloader App
 
 on:
   push:
