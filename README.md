@@ -1,76 +1,75 @@
 # 🎬 YT-Downloader App
 
-Локальное одностраничное веб-приложение (GUI в браузере) на Python для удобной загрузки видео с YouTube с выбором нужной аудиодорожки (языка) и разрешения через **yt-dlp** и **FFmpeg**.
+A local single-page web application (browser GUI) written in Python for easily downloading YouTube videos with selectable audio tracks (languages) and video resolutions using **yt-dlp** and **FFmpeg**.
 
-Не требует установки сторонних Python-библиотек — сервер и веб-интерфейс работают исключительно на стандартной библиотеке Python 3.
-
----
-
-## ✨ Основные возможности
-
-* **Автоопределение аудиодорожек:** при вставке ссылки на видео автоматически считывает все доступные языки озвучки (оригинал, русский, английский и др.) с человекочитаемыми названиями.
-* **Выбор качества видео:** позволяет скачать максимальное доступное разрешение или выбрать конкретное (`1080p`, `720p` и т.д.).
-* **Автоматическая склейка в MP4:** загружает выбранные видео- и аудиопотоки раздельно и объединяет их через `FFmpeg`.
-* **Удобный локальный интерфейс:** запускается в один клик через `.bat`-файл и открывается в браузере по адресу `http://127.0.0.1:8765`.
-* **Поддержка `cookies.txt`:** автоматически подхватывает файл `cookies.txt` (если он находится рядом со скриптом или задан через переменную `YT_COOKIES_FILE`) для обхода ограничений YouTube.
-* **Сквозное E2E-тестирование (CI/CD):** автоматическая проверка работы интерфейса и скачивания в реальном браузере Chromium через Playwright и GitHub Actions.
+Requires no third-party Python packages—both the server and the web interface run purely on the Python 3 standard library.
 
 ---
 
-## 🏗 Архитектура приложения
+## ✨ Key Features
 
-На схеме ниже показан принцип работы локального сервера `yt_downloader_app_v3.py`, взаимодействия с браузером и фоновой обработки потоков через `yt-dlp` и `FFmpeg`:
-
-![Архитектура YT-Downloader App](./infographic/how%20the%20script%20yt_downloader_app_v3_2.py%20works.jpg)
-*(Примечание: укажите здесь точный путь и имя вашего файла изображения из репозитория, например `docs/app_architecture.png`)*
+* **Automatic Audio Track Detection:** Automatically parses all available audio tracks (original, Russian, English, etc.) with human-readable labels as soon as you paste a video link.
+* **Video Resolution Selection:** Download the best available quality or pick a specific resolution (`1080p`, `720p`, etc.).
+* **Automatic MP4 Merging:** Downloads the selected video and audio streams separately and merges them seamlessly via `FFmpeg`.
+* **Clean Local Web UI:** Launches with a single click using a `.bat` file and opens directly in your browser at `http://127.0.0.1:8765`.
+* **`cookies.txt` Support:** Automatically detects `cookies.txt` (located next to the script or specified via the `YT_COOKIES_FILE` environment variable) to bypass YouTube bot/age restrictions.
+* **End-to-End (E2E) Testing (CI/CD):** Automated browser testing in headless Chromium powered by Playwright and GitHub Actions.
 
 ---
 
-## 🚀 Быстрый старт (Windows)
+## 🏗 Application Architecture
 
-### 1. Предварительные требования
-Убедитесь, что в системе установлены и доступны в `PATH` (или в папке `C:\Tools` / рядом со скриптом):
+The diagram below illustrates how the local server `yt_downloader_app_v3.py` works, interacts with the browser UI, and processes streams in the background using `yt-dlp` and `FFmpeg`:
+
+![YT-Downloader App Architecture](./infographic/how%20the%20script%20yt_downloader_app_v3_2.py%20works.jpg)
+
+---
+
+## 🚀 Quick Start (Windows)
+
+### 1. Prerequisites
+Make sure the following tools are installed and available in your system `PATH` (or placed in `C:\Tools` / next to the script):
 * **Python 3.10+**
 * **yt-dlp** (`yt-dlp.exe`)
 * **FFmpeg** (`ffmpeg.exe`)
-* *(Опционально)* **Deno** или **Node.js** — для корректного выполнения JS-челленджей YouTube.
+* *(Optional)* **Deno** or **Node.js** — recommended for solving YouTube JS challenges.
 
-### 2. Запуск
-1. Склонируйте репозиторий или скачайте файлы проекта:
+### 2. Running the App
+1. Clone the repository or download the project files:
    ```bash
    git clone https://github.com/sxidsvit/yt-downloader-app.git
    cd yt-downloader-app
    ```
-2. Запустите файл **`yt_downloader_app.bat`** двойным кликом (или выполните в терминале `python yt_downloader_app_v3.py`).
-3. Браузер автоматически откроет интерфейс по адресу `http://127.0.0.1:8765`.
-4. Скачанные файлы сохраняются в папку `~/Downloads/YT-DLP-UI`.
+2. Double-click **`yt_downloader_app.bat`** (or run `python yt_downloader_app_v3.py` in your terminal).
+3. Your browser will automatically open the interface at `http://127.0.0.1:8765`.
+4. Downloaded files are saved to `~/Downloads/YT-DLP-UI`.
 
 ---
 
-## 🧪 Автоматическое E2E-тестирование (GitHub Actions)
+## 🧪 Automated E2E Testing (GitHub Actions)
 
-В проекте настроен CI/CD-пайплайн (`.github/workflows/test_app.yml`), который при каждом `push` или ручном запуске поднимает тестовое окружение, запускает локальный сервер и проверяет полный пользовательский сценарий в браузере с помощью `test_e2e.py`:
+The project includes a CI/CD pipeline (`.github/workflows/test_app.yml`) that spins up a test environment on every `push` or manual trigger, starts the local server, and verifies the full user workflow in a real browser via `test_e2e.py`:
 
-![Схема E2E Browser Test в GitHub Actions](./infographic/E2E%20Browser%20Test%20for%20YT-Downloader%20App.jpg)
-*(Примечание: укажите здесь точный путь и имя второго изображения из репозитория)*
+![E2E Browser Test Workflow in GitHub Actions](./infographic/E2E%20Browser%20Test%20for%20YT-Downloader%20App.jpg)
 
-### Что проверяет тест:
-1. Автоматический старт анализа при вставке ссылки (`paste`) в поле ввода.
-2. Корректное получение метаданных видео, списка языков и разрешений.
-3. Выбор русской аудиодорожки (`ru`) и качества `1080p`.
-4. Скачивание потоков, склейку через `FFmpeg` и наличие непустого `.mp4` файла на диске.
-5. Отсутствие ошибок JavaScript в консоли браузера.
+### What the Test Verifies:
+1. Automatic metadata probing triggered on URL `paste` into the input field.
+2. Accurate retrieval of video metadata, available audio languages, and resolutions.
+3. Selecting the Russian audio track (`ru`) and `1080p` video resolution.
+4. Downloading streams, merging via `FFmpeg`, and verifying a non-empty `.mp4` file on disk.
+5. Zero uncaught JavaScript errors in the browser console.
 
 ---
 
-## 📁 Структура проекта
+## 📁 Project Structure
 
 ```text
 yt-downloader-app/
 ├── .github/workflows/
-│   └── test_app.yml            # CI/CD workflow для GitHub Actions
-├── yt_downloader_app_v3.py     # Основной сервер и веб-интерфейс приложения
-├── yt_downloader_app.bat       # Скрипт быстрого запуска для Windows
-├── test_e2e.py                 # Сквозной браузерный тест на Playwright
-└── README.md                   # Документация проекта
+│   └── test_app.yml            # CI/CD workflow for GitHub Actions
+├── infographic/                # Architecture and CI/CD workflow diagrams
+├── yt_downloader_app_v3.py     # Main HTTP server and web interface
+├── yt_downloader_app.bat       # Quick-launch script for Windows
+├── test_e2e.py                 # End-to-end Playwright browser test
+└── README.md                   # Project documentation
 ```
