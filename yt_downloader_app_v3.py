@@ -5,7 +5,7 @@
 
 Как запустить:
 1. Убедитесь, что установлены Python 3, yt-dlp и ffmpeg (и доступны в PATH).
-2. Запустите в терминале: python yt_downloader_app_v2.py
+2. Запустите в терминале: python yt_downloader_app_v3.py
 3. Откройте в браузере: http://127.0.0.1:8765
 """
 
@@ -171,7 +171,9 @@ def open_folder_in_explorer(folder_path: str):
     if os.name == "nt":
         os.startfile(str(target))  # type: ignore[attr-defined]
     else:
-      subprocess.Popen(["xdg-open", str(target)])
+        subprocess.Popen(["xdg-open", str(target)])
+
+
 def format_lang_label(code: str, is_original: bool = False) -> str:
     """Возвращает читаемое название языка по коду дорожки с пометкой оригинала."""
     if not code:
