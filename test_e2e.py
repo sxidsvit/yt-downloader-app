@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Конкретный E2E-тест для yt_downloader_app_v2.py под пользовательский сценарий:
+Конкретный E2E-тест для yt_downloader_app_v3.py под пользовательский сценарий:
 1. Вставка URL в поле ввода (проверка автозапуска считывания).
 2. Проверка успешного получения метаданных видео.
 3. Выбор русского языка аудиодорожки и качества видео.
@@ -46,10 +46,10 @@ def wait_for_server(url: str, timeout: float = 15.0) -> bool:
 
 
 def main():
-    print("Запуск фонового сервера yt_downloader_app_v2.py...")
+    print("Запуск фонового сервера yt_downloader_app_v3.py...")
     server_log_file = open(SERVER_LOG, "w", encoding="utf-8")
     server_proc = subprocess.Popen(
-        [sys.executable, "yt_downloader_app_v2.py"],
+        [sys.executable, "yt_downloader_app_v3.py"],
         stdout=server_log_file,
         stderr=subprocess.STDOUT,
         text=True,
