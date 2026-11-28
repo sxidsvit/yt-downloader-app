@@ -21,7 +21,7 @@
 
 На схеме ниже показан принцип работы локального сервера `yt_downloader_app_v3.py`, взаимодействия с браузером и фоновой обработки потоков через `yt-dlp` и `FFmpeg`:
 
-![Архитектура YT-Downloader App](images/architecture.png)
+![Архитектура YT-Downloader App](./infographic/how%20the%20script%20yt_downloader_app_v3_2.py%20works.jpg)
 *(Примечание: укажите здесь точный путь и имя вашего файла изображения из репозитория, например `docs/app_architecture.png`)*
 
 ---
@@ -51,7 +51,7 @@
 
 В проекте настроен CI/CD-пайплайн (`.github/workflows/test_app.yml`), который при каждом `push` или ручном запуске поднимает тестовое окружение, запускает локальный сервер и проверяет полный пользовательский сценарий в браузере с помощью `test_e2e.py`:
 
-![Схема E2E Browser Test в GitHub Actions](images/cicd_pipeline.png)
+![Схема E2E Browser Test в GitHub Actions](./infographic/E2E%20Browser%20Test%20for%20YT-Downloader%20App.jpg)
 *(Примечание: укажите здесь точный путь и имя второго изображения из репозитория)*
 
 ### Что проверяет тест:
