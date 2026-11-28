@@ -1,59 +1,57 @@
 name: E2E Browser Test for YT-DLP App
 
 on:
-push:
-branches: [ main, master ]
-pull_request:
-branches: [ main, master ]
-
-Позволяет запускать проверку вручную кнопкой во вкладке Actions
-
-workflow_dispatch:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  # Позволяет запускать проверку вручную кнопкой во вкладке Actions
+  workflow_dispatch:
 
 jobs:
-e2e-test:
-runs-on: ubuntu-latest
+  e2e-test:
+    runs-on: ubuntu-latest
 
-steps:
-  - name: 1. Клонирование репозитория
-    uses: actions/checkout@v4
+    steps:
+      - name: 1. Клонирование репозитория
+        uses: actions/checkout@v4
 
-  - name: 2. Установка Python 3.11
-    uses: actions/setup-python@v5
-    with:
-      python-version: '3.11'
+      - name: 2. Установка Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
-  - name: 3. Установка системных зависимостей (ffmpeg, yt-dlp)
-    run: |
-      sudo apt-get update
-      sudo apt-get install -y ffmpeg
-      pip install --upgrade pip yt-dlp playwright pytest
+      - name: 3. Установка системных зависимостей (ffmpeg, yt-dlp)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install --upgrade pip yt-dlp playwright pytest
 
-  - name: 4. Установка браузера Chromium для Playwright
-    run: |
-      playwright install chromium
-      playwright install-deps chromium
+      - name: 4. Установка браузера Chromium для Playwright
+        run: |
+          playwright install chromium
+          playwright install-deps chromium
 
-  - name: 5. Подготовка cookies.txt из GitHub Secrets
-    env:
-      YT_COOKIES: ${{ secrets.YT_COOKIES }}
-    run: |
-      if [ -n "$YT_COOKIES" ]; then
-        printf '%s\n' "$YT_COOKIES" > cookies.txt
-        echo "Файл cookies.txt успешно создан ($(wc -l < cookies.txt) строк)"
-      else
-        echo "ВНИМАНИЕ: Секрет YT_COOKIES не задан!"
-      fi
+      - name: 5. Подготовка cookies.txt из GitHub Secrets
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          if [ -n "$YT_COOKIES" ]; then
+            printf '%s\n' "$YT_COOKIES" > cookies.txt
+            echo "Файл cookies.txt успешно создан ($(wc -l < cookies.txt) строк)"
+          else
+            echo "ВНИМАНИЕ: Секрет YT_COOKIES не задан!"
+          fi
 
-  - name: 6. Запуск приложения и браузерного теста
-    run: |
-      mkdir -p test_artifacts
-      python test_e2e.py
+      - name: 6. Запуск приложения и браузерного теста
+        run: |
+          mkdir -p test_artifacts
+          python test_e2e.py
 
-  - name: 7. Сохранение скриншотов и логов (Артефакты)
-    if: always()
-    uses: actions/upload-artifact@v4
-    with:
-      name: debug-report
-      path: test_artifacts/
-      retention-days: 7
+      - name: 7. Сохранение скриншотов и логов (Артефакты)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-report
+          path: test_artifacts/
+          retention-days: 7
