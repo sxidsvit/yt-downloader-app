@@ -166,13 +166,12 @@ def probe_video_info(url: str) -> dict:
     yt_bin = resolve_tool("yt-dlp")
     cookies_file = resolve_cookies_file()
 
-    cmd = [yt_bin, "--dump-single-json", "--no-playlist", "--no-warnings"]
+    base_cmd = [yt_bin, "--dump-single-json", "--no-playlist", "--no-warnings"]
     if cookies_file:
-        cmd.extend(["--cookies", cookies_file])
-    cmd.append(url)
+        base_cmd.extend(["--cookies", cookies_file])
 
     proc = subprocess.run(
-        cmd,
+        base_cmd + [url],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -181,8 +180,20 @@ def probe_video_info(url: str) -> dict:
         creationflags=subprocess_creationflags(),
     )
     if proc.returncode != 0:
-        err = proc.stderr.strip() or "Не удалось получить информацию о видео."
-        raise RuntimeError(err)
+        # Повторная попытка с --ignore-no-formats-error, если yt-dlp отфильтровал форматы по умолчанию
+        proc_fallback = subprocess.run(
+            base_cmd + ["--ignore-no-formats-error", url],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            creationflags=subprocess_creationflags(),
+        )
+        if proc_fallback.returncode != 0 or not proc_fallback.stdout.strip():
+            err = proc.stderr.strip() or proc_fallback.stderr.strip() or "Не удалось получить информацию о видео."
+            raise RuntimeError(err)
+        proc = proc_fallback
 
     data = json.loads(proc.stdout)
     formats = data.get("formats") or []
