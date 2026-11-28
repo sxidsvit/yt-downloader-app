@@ -1,57 +1,78 @@
 name: E2E Browser Test for YT-DLP App
 
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
-  # Позволяет запускать проверку вручную кнопкой во вкладке Actions
-  workflow_dispatch:
+push:
+branches: \[ main, master \]
+pull_request:
+branches: \[ main, master \]
+
+# Позволяет запускать проверку вручную кнопкой во вкладке Actions
+
+workflow_dispatch:
 
 jobs:
-  e2e-test:
-    runs-on: ubuntu-latest
+e2e-test:
+runs-on: ubuntu-latest
 
-    steps:
-      - name: 1. Клонирование репозитория
-        uses: actions/checkout@v4
+steps:
+  - name: 1. Клонирование репозитория
+    uses: actions/checkout@v4
 
-      - name: 2. Установка Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+  - name: 2. Установка Python 3.11
+    uses: actions/setup-python@v5
+    with:
+      python-version: '3.11'
 
-      - name: 3. Установка системных зависимостей (ffmpeg, nodejs, yt-dlp)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg nodejs
-          pip install --upgrade pip "yt-dlp[default]" bgutil-ytdlp-pot-provider playwright pytest
+  - name: 3. Установка системных зависимостей (ffmpeg, nodejs, yt-dlp)
+    run: |
+      sudo apt-get update
+      sudo apt-get install -y ffmpeg nodejs
+      pip install --upgrade pip "yt-dlp[default]" bgutil-ytdlp-pot-provider playwright pytest
 
-      - name: 4. Установка браузера Chromium для Playwright
-        run: playwright install chromium --with-deps
+  - name: 4. Установка браузера Chromium для Playwright
+    run: playwright install chromium --with-deps
 
-      - name: 5. Подготовка cookies.txt из GitHub Secrets
-        env:
-          YT_COOKIES: ${{ secrets.YT_COOKIES }}
-        run: |
-          if [ -n "$YT_COOKIES" ]; then
-            printf "%s" "$YT_COOKIES" > cookies.txt
-            echo "Файл cookies.txt успешно создан ($(wc -l < cookies.txt) строк)."
-          else
-            echo "Секрет YT_COOKIES не задан — тест пойдет без cookies.txt."
-          fi
+  - name: 5. Подготовка cookies.txt из GitHub Secrets
+    env:
+      YT_COOKIES: ${{ secrets.YT_COOKIES }}
+    run: |
+      if [ -n "$YT_COOKIES" ]; then
+        printf "%s" "$YT_COOKIES" > cookies.txt
+        echo "Файл cookies.txt успешно создан ($(wc -l < cookies.txt) строк)."
+      else
+        echo "Секрет YT_COOKIES не задан — тест пойдет без cookies.txt."
+      fi
 
-      - name: 6. Запуск приложения и браузерного теста
-        run: |
-          mkdir -p test_artifacts
-          python test_e2e.py
+  - name: 6. Запуск приложения и браузерного теста
+    run: |
+      mkdir -p test_artifacts
+      python test_e2e.py
 
-      - name: 7. Сохранение скриншотов и логов (Артефакты)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: debug-report
-          path: |
-            test_artifacts/
-            ~/Downloads/YT-DLP-UI/
-          retention-days: 7
+  - name: 7. Сводный отчёт в GitHub Summary
+    if: always()
+    run: |
+      echo "## 📊 Отчёт по E2E-тестированию YT-DLP App" >> $GITHUB_STEP_SUMMARY
+      echo "" >> $GITHUB_STEP_SUMMARY
+      if [ -d "$HOME/Downloads/YT-DLP-UI" ] && ls "$HOME/Downloads/YT-DLP-UI"/*.mp4 1> /dev/null 2>&1; then
+        for f in "$HOME/Downloads/YT-DLP-UI"/*.mp4; do
+          SIZE_MB=$(du -h "$f" | cut -f1)
+          echo "- **Итоговый MP4-файл:** \`$(basename "$f")\` (**${SIZE_MB}**)" >> $GITHUB_STEP_SUMMARY
+        done
+      else
+        echo "- **Итоговый MP4-файл:** не создан (см. логи в артефактах)" >> $GITHUB_STEP_SUMMARY
+      fi
+      echo "" >> $GITHUB_STEP_SUMMARY
+      echo "### Созданные скриншоты и логи:" >> $GITHUB_STEP_SUMMARY
+      for item in test_artifacts/*.png test_artifacts/*.log test_artifacts/videos/*.webm; do
+        if [ -f "$item" ]; then
+          echo "- \`$item\` ($(du -h "$item" \vert{} cut -f1))" >> $GITHUB_STEP_SUMMARY
+        fi
+      done
+
+  - name: 8. Сохранение лёгких скриншотов и логов (Артефакты < 1 МБ)
+    if: always()
+    uses: actions/upload-artifact@v4
+    with:
+      name: debug-report
+      path: test_artifacts/
+      retention-days: 7
