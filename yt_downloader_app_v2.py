@@ -49,6 +49,13 @@ def resolve_cookies_file() -> str | None:
     return None
 
 
+def resolve_js_runtime() -> str | None:
+    """Возвращает аргумент --js-runtimes для yt-dlp, если в системе есть node или deno."""
+    if shutil.which("deno"):
+        return "deno"
+    if shutil.which("node"):
+        return "node"
+    return None
 def resolve_tool(tool_name: str) -> str:
     """Находит путь к yt-dlp или ffmpeg (в PATH, рядом с приложением или в C:\\Tools)."""
     candidates = []
@@ -165,8 +172,11 @@ def probe_video_info(url: str) -> dict:
     """Запрашивает у yt-dlp метаданные видео и список доступных аудиодорожек/языков."""
     yt_bin = resolve_tool("yt-dlp")
     cookies_file = resolve_cookies_file()
+    js_runtime = resolve_js_runtime()
 
     base_cmd = [yt_bin, "--dump-single-json", "--no-playlist", "--no-warnings"]
+    if js_runtime:
+        base_cmd.extend(["--js-runtimes", js_runtime])
     if cookies_file:
         base_cmd.extend(["--cookies", cookies_file])
 
@@ -307,6 +317,7 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
         ffmpeg_bin = resolve_tool("ffmpeg")
         ffmpeg_loc = str(Path(ffmpeg_bin).parent) if ("\\" in ffmpeg_bin or "/" in ffmpeg_bin) else ffmpeg_bin
         cookies_file = resolve_cookies_file()
+        js_runtime = resolve_js_runtime()
 
         cmd = [
             yt_bin,
@@ -315,6 +326,8 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
             "--ffmpeg-location",
             ffmpeg_loc,
         ]
+        if js_runtime:
+            cmd.extend(["--js-runtimes", js_runtime])
         if cookies_file:
             cmd.extend(["--cookies", cookies_file])
 
