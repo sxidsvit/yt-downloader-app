@@ -178,7 +178,12 @@ def probe_video_info(url: str) -> dict:
     if js_runtime:
         base_cmd.extend(["--js-runtimes", js_runtime])
     if cookies_file:
-        base_cmd.extend(["--cookies", cookies_file])
+        base_cmd.extend([
+            "--cookies",
+            cookies_file,
+            "--extractor-args",
+            "youtube:player_client=tv,web_safari,default",
+        ])
 
     proc = subprocess.run(
         base_cmd + [url],
@@ -240,6 +245,10 @@ def probe_video_info(url: str) -> dict:
                     languages[lang]["max_abr"] = abr
                 if "original" in note.lower():
                     languages[lang]["is_original"] = True
+
+    if not resolutions and not languages:
+        diag = proc.stderr.strip() or "YouTube не вернул ни одного видео- или аудиопотока (только превью)."
+        raise RuntimeError(f"Потоки не найдены: {diag}")
 
     lang_list = sorted(
         languages.values(),
@@ -329,7 +338,12 @@ def run_download_worker(task_id: str, url: str, lang: str, max_height: str):
         if js_runtime:
             cmd.extend(["--js-runtimes", js_runtime])
         if cookies_file:
-            cmd.extend(["--cookies", cookies_file])
+            cmd.extend([
+                "--cookies",
+                cookies_file,
+                "--extractor-args",
+                "youtube:player_client=tv,web_safari,default",
+            ])
 
         cmd.extend([
             "-f",
