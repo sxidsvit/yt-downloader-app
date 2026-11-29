@@ -2,9 +2,9 @@ name: E2E Browser Test for YT-DLP App
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: 'pages'
   cancel-in-progress: false
 
 jobs:
@@ -52,12 +52,22 @@ jobs:
             echo "Секрет YT_COOKIES не задан — тест пойдет без cookies.txt."
           fi
 
-      - name: 6. Запуск приложения и браузерного теста
+      - name: 6. Запуск PO Token провайдера (bgutil-pot) в фоне
+        run: |
+          if command -v bgutil-pot >/dev/null 2>&1; then
+            nohup bgutil-pot > bgutil.log 2>&1 &
+            sleep 3
+            echo "Сервер bgutil-pot запущен в фоне."
+          else
+            echo "bgutil-pot CLI не найден, yt-dlp будет использовать встроенный плагин."
+          fi
+
+      - name: 7. Запуск приложения и браузерного теста
         run: |
           mkdir -p test_artifacts
           python test_e2e.py
 
-      - name: 7. Генерация веб-страницы отчёта (index.html)
+      - name: 8. Генерация веб-страницы отчёта (index.html)
         if: always()
         run: |
           python - << 'EOF'
@@ -100,7 +110,7 @@ jobs:
           (art / "index.html").write_text("\n".join(parts), encoding="utf-8")
           EOF
 
-      - name: 8. Сводный отчёт в GitHub Summary
+      - name: 9. Сводный отчёт в GitHub Summary
         if: always()
         run: |
           echo "## 📊 Отчёт по E2E-тестированию YT-DLP App" >> $GITHUB_STEP_SUMMARY
@@ -116,7 +126,7 @@ jobs:
             echo "- **Итоговый MP4-файл:** не создан (см. логи)" >> $GITHUB_STEP_SUMMARY
           fi
 
-      - name: 9. Сохранение лёгких артефактов (ZIP)
+      - name: 10. Сохранение лёгких артефактов (ZIP)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -124,13 +134,13 @@ jobs:
           path: test_artifacts/
           retention-days: 7
 
-      - name: 10. Подготовка артефакта для GitHub Pages
+      - name: 11. Подготовка артефакта для GitHub Pages
         if: always()
         uses: actions/upload-pages-artifact@v3
         with:
           path: test_artifacts/
 
-      - name: 11. Публикация отчёта на GitHub Pages
+      - name: 12. Публикация отчёта на GitHub Pages
         id: deployment
         if: always()
         uses: actions/deploy-pages@v4
