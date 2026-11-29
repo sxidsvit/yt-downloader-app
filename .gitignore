@@ -1,0 +1,36 @@
+# PyInstaller build artifacts & Windows executables
+build/
+dist/
+*.spec
+*.exe
+
+# Sensitive cookies & environment variables (CRITICAL for public repo)
+cookies.txt
+*cookies*.txt
+.env
+
+# E2E test artifacts & logs
+test_artifacts/
+*.log
+
+# Downloaded media files
+*.mp4
+*.webm
+*.mkv
+*.m4a
+*.mp3
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# IDE & OS files
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
